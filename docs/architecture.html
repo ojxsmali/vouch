@@ -1,0 +1,95 @@
+﻿<!doctype html><html><head><meta charset="utf-8"><title>VOUCH · Architecture note</title><link rel="stylesheet" href="print.css">
+<style>
+body{font-size:8.9pt;line-height:1.32}
+.flow{display:grid;grid-template-columns:.9fr 14px 1.15fr 14px 1fr 14px 1.25fr 14px 1fr 14px 1.05fr;align-items:stretch;margin:10px 0 4px}
+.node{border:2.5px solid var(--ink);border-radius:11px;background:var(--card);padding:6px 7px;box-shadow:3px 3px 0 var(--ink)}
+.node .t{font-weight:800;font-size:9.6pt;line-height:1.05}
+.node .d{font-size:7.4pt;margin-top:3px;color:#2b2823}
+.node.o{background:var(--orange)}.node.y{background:var(--yellow)}.node.b{background:var(--blue);color:#fff}.node.b .d{color:#fff}
+.node.g{background:#07774C;color:#fff}.node.g .d{color:#fff}
+.arr{display:grid;place-items:center;font-weight:800;font-size:12pt}
+.call{border:2.5px solid var(--ink);box-shadow:4px 4px 0 var(--orange);border-radius:10px;background:var(--card);padding:7px 11px;margin-top:10px}
+.grid2{display:grid;grid-template-columns:auto 1fr 1fr;gap:0;margin-top:5px;font-size:8pt}
+.grid2 div{border:1.5px solid var(--ink);padding:3px 6px;margin:-0.75px}
+.grid2 .h{background:var(--ink);color:#fff;font-weight:700}
+pre{font-family:"JetBrains Mono",monospace;font-size:6.6pt;background:var(--card);border:1.5px solid #d6cdbd;border-radius:7px;padding:5px 7px;line-height:1.4;white-space:pre;overflow:hidden}
+table{font-size:8pt}td,th{padding:2px 6px}
+h2{font-size:11.5pt;margin:9px 0 4px}
+.foot{bottom:7mm}
+</style></head><body>
+<div class="page">
+  <div class="bar"><b>VOU<span>CH</span></b><div>ARCHITECTURE NOTE · by Team ReconX · Team ID TM-DF091ED4537 · Problem 2: KYA</div></div>
+  <h1 style="font-size:23pt">How one session becomes a decision</h1>
+  <p class="lead" style="font-size:10pt">The whole path is a single scoring function, <span class="mono">score_session(events)</span>. It is pure Python with no dependencies, and it scores a session in 0.14 ms (p50) and 0.62 ms (p95) on a laptop CPU, against a 100 ms budget.</p>
+
+  <div class="flow">
+    <div class="node o"><div class="t">Event log</div><div class="d">page views, clicks, keystrokes (timing only), API calls, transactions + mandate</div></div><div class="arr">→</div>
+    <div class="node"><div class="t">1 · Behaviour features</div><div class="d">25 signals: key dwell / flight variance, typos, mouse curvature, think time, paste, API-only, webdriver, IP type</div></div><div class="arr">→</div>
+    <div class="node b"><div class="t">2 · Who is driving?</div><div class="d">softmax regression → P(human), P(bot), P(LLM agent)</div></div><div class="arr">→</div>
+    <div class="node y"><div class="t">3 · Is it authorised?</div><div class="d">mandate: signature, expiry, amount, merchant, payee, frequency · history: usual amount, known payees, time zone, device</div></div><div class="arr">→</div>
+    <div class="node"><div class="t">4 · Risk</div><div class="d">logistic model → P(malicious)<br><b>Trust = 100 × (1 − P)</b></div></div><div class="arr">→</div>
+    <div class="node g"><div class="t">5 · Cheapest action</div><div class="d">argmin expected ₹ over allow / step-up / hold / block + reason codes</div></div>
+  </div>
+
+  <div class="call"><b>The key idea: driving and authorisation are two separate questions.</b> A bot is not automatically bad, and a human-looking session is not automatically safe.
+    <div class="grid2">
+      <div class="h"></div><div class="h">Authorised (valid, in-scope mandate or genuine customer)</div><div class="h">Not authorised</div>
+      <div class="h">Human</div><div>Customer paying a known payee → <b>allow</b></div><div>Unusual payee or amount → <b>step-up</b> (cheap friction)</div>
+      <div class="h">Agent</div><div>Bill-pay script, shopping agent in mandate → <b>allow</b></div><div>Injected redirect, forged mandate, mule farming → <b>hold / block</b></div>
+    </div>
+  </div>
+
+  <div class="cols" style="margin-top:2px">
+    <div>
+      <h2>Scoring API</h2>
+<pre>IN  [{"session_id","ts","type":"keystroke","field":"amount",
+      "key":"char","dwell_ms":92,"device":{...}}, ...,
+     {"type":"transaction","amount":6560,"payee":"PY9412",
+      "new_payee":true,"merchant_category":"5999",
+      "mandate":{"payload":{...},"sig":"hmac-sha256"}}]
+OUT {"agent_class":"llm_agent","trust_score":0,"action":"block",
+     "reasons":["Payee is not on the mandate's allowed list",
+       "Payee never used by this account holder before", ...],
+     "expected_cost":{"allow":6560,"step_up":1968,...},
+     "latency_ms":0.21}</pre>
+      <h2>Signed mandate (AP2-inspired)</h2>
+<pre>{"principal":"P00042","agent_id":"AG-1187","max_amount":7500,
+ "merchants":["5411 grocery","4900 utilities"],
+ "payees":["PY0311"],"max_txn_per_session":3,"expiry_day":30}
+ + HMAC-SHA256 signature from the issuer</pre>
+      <h2>Why the action is chosen by money</h2>
+      <p>Expected cost(action) = (1 − P) × friction + P × share of the amount lost, using the official matrix. With the same Trust Score of 99, VOUCH <b>allows ₹900</b> but <b>holds ₹2 lakh</b>, because a 1% risk on a large amount outweighs ₹150 of friction.</p>
+      <table style="margin-top:4px">
+        <tr><th>Actual \ action</th><th>Allow</th><th>Step-up</th><th>Hold</th><th>Block</th></tr>
+        <tr><td>Legitimate</td><td>₹0</td><td>₹20</td><td>₹150</td><td>₹500</td></tr>
+        <tr><td>Fraudulent</td><td>100%</td><td>30%</td><td>10%</td><td>₹0</td></tr>
+      </table>
+    </div>
+    <div>
+      <h2>Data and honest splits</h2>
+      <ul>
+        <li>A seeded generator produces 2,200 labelled sessions on a mock bank flow. The generator, data and labels are all shared. Regularisation is tuned on val only.</li>
+        <li><b>Unseen (held out):</b> the "mimic" agent framework (human-like typing and mouse, hard mode) and the "salami" attack (many small in-limit payments to new mule payees).</li>
+      </ul>
+      <h2>Prototype results (unseen set)</h2>
+      <table>
+        <tr><th>Metric</th><th>VOUCH</th><th>Baseline</th></tr>
+        <tr><td>Macro-F1, 3 classes</td><td><b>0.764</b></td><td>0.561 rules</td></tr>
+        <tr><td>ROC-AUC / PR-AUC, malicious</td><td><b>0.981 / 0.979</b></td><td>0.878 / 0.803</td></tr>
+        <tr><td>Hard mode: mimic recall</td><td>0.00</td><td>0.00</td></tr>
+        <tr><td>Hard mode: fraud ROC-AUC</td><td>0.967</td><td>0.933</td></tr>
+        <tr><td>₹ cost per 1,000 sessions</td><td><b>3.1 lakh</b></td><td>35.3 L allow-all · 11.3 L rules</td></tr>
+        <tr><td>Latency p95</td><td>0.62 ms</td><td>budget 100 ms</td></tr>
+        <tr><td>Decisions with reasons</td><td>100%</td><td>target 100%</td></tr>
+      </table>
+      <p style="margin-top:4px;font-size:8.2pt">Stable across 4 data seeds (ROC-AUC 0.967–0.981). Seen-set F1 of 1.00 is a sanity check only.</p>
+      <h2>Round 2 build</h2>
+      <ul>
+        <li>A mock bank web app that records 50+ consenting humans, Playwright scripts, and browser-use on local Ollama (including injected pages).</li>
+        <li><b>Agent canary:</b> a hidden instruction only page-reading agents see, to unmask mimics.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>VOUCH · gen.py · vouch.py · evaluate.py · Python stdlib only</span><span>by Team ReconX · TM-DF091ED4537</span></div>
+</div>
+</body></html>

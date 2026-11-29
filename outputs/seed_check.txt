@@ -1,0 +1,3 @@
+seed 11 unseen F1 0.764 AUC 0.968 PR 0.966 cost 375310 rule 1068207 allow 3485233 | hard AUC 0.941 | test F1 1.0
+seed 22 unseen F1 0.767 AUC 0.967 PR 0.962 cost 413473 rule 939117 allow 3318900 | hard AUC 0.956 | test F1 1.0
+seed 33 unseen F1 0.764 AUC 0.979 PR 0.977 cost 223497 rule 716033 allow 3512100 | hard AUC 0.957 | test F1 1.0

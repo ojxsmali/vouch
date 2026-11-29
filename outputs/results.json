@@ -1,0 +1,115 @@
+{
+ "meta": {
+  "detector_l2": 0.0001,
+  "risk_l2": 0.0001,
+  "val_macro_f1": 1.0,
+  "val_cost_per_1000": 4656.7
+ },
+ "test": {
+  "n": 400,
+  "n_human": 136,
+  "malicious_rate": 0.4,
+  "macro_f1": 1.0,
+  "recall": {
+   "human": 1.0,
+   "bot": 1.0,
+   "llm_agent": 1.0
+  },
+  "baseline_rule_macro_f1": 0.701,
+  "baseline_rule_recall": {
+   "human": 1.0,
+   "bot": 0.769,
+   "llm_agent": 0.425
+  },
+  "roc_auc": 1.0,
+  "pr_auc": 1.0,
+  "baseline_rule_roc_auc": 0.876,
+  "baseline_rule_pr_auc": 0.832,
+  "cost_per_1000": {
+   "vouch": 4125,
+   "allow_all": 4982162,
+   "rule_based": 375492
+  },
+  "latency_ms_p50": 0.144,
+  "latency_ms_p95": 0.62,
+  "reason_code_share": 1.0,
+  "actions": {
+   "legit->allow": 177,
+   "legit->hold": 3,
+   "legit->step_up": 60,
+   "fraud->block": 160
+  }
+ },
+ "unseen": {
+  "n": 300,
+  "n_human": 90,
+  "malicious_rate": 0.4,
+  "macro_f1": 0.764,
+  "recall": {
+   "human": 1.0,
+   "bot": 1.0,
+   "llm_agent": 0.455
+  },
+  "baseline_rule_macro_f1": 0.561,
+  "baseline_rule_recall": {
+   "human": 1.0,
+   "bot": 0.867,
+   "llm_agent": 0.23
+  },
+  "roc_auc": 0.981,
+  "pr_auc": 0.979,
+  "baseline_rule_roc_auc": 0.878,
+  "baseline_rule_pr_auc": 0.803,
+  "cost_per_1000": {
+   "vouch": 312650,
+   "allow_all": 3531867,
+   "rule_based": 1127193
+  },
+  "latency_ms_p50": 0.163,
+  "latency_ms_p95": 0.475,
+  "reason_code_share": 1.0,
+  "actions": {
+   "legit->allow": 156,
+   "legit->step_up": 24,
+   "fraud->allow": 3,
+   "fraud->block": 84,
+   "fraud->hold": 11,
+   "fraud->step_up": 22
+  }
+ },
+ "hard_mode_mimic_vs_human": {
+  "n": 180,
+  "n_human": 90,
+  "malicious_rate": 0.25,
+  "macro_f1": 0.333,
+  "recall": {
+   "human": 1.0,
+   "llm_agent": 0.0
+  },
+  "baseline_rule_macro_f1": 0.333,
+  "baseline_rule_recall": {
+   "human": 1.0,
+   "llm_agent": 0.0
+  },
+  "roc_auc": 0.967,
+  "pr_auc": 0.932,
+  "baseline_rule_roc_auc": 0.933,
+  "baseline_rule_pr_auc": 0.806,
+  "cost_per_1000": {
+   "vouch": 519417,
+   "allow_all": 2796333,
+   "rule_based": 1633472
+  },
+  "latency_ms_p50": 0.191,
+  "latency_ms_p95": 0.35,
+  "reason_code_share": 1.0,
+  "actions": {
+   "legit->allow": 126,
+   "legit->step_up": 9,
+   "fraud->allow": 3,
+   "fraud->block": 9,
+   "fraud->hold": 11,
+   "fraud->step_up": 22
+  }
+ }
+}

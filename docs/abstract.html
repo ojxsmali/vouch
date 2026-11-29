@@ -1,0 +1,97 @@
+﻿<!doctype html><html><head><meta charset="utf-8"><title>VOUCH · Abstract</title><link rel="stylesheet" href="print.css">
+<style>
+body{font-size:9.1pt;line-height:1.34}
+h1{font-size:23pt;margin:9px 0 5px}.lead{font-size:10pt}
+.kpis{margin:8px 0 2px}.kpi .n{font-size:19pt}
+h2{font-size:11pt;margin:8px 0 3px}
+.cols{gap:14px}
+.foot{display:none}
+.tag{display:inline-block;font-family:"JetBrains Mono",monospace;font-size:7pt;border:1.5px solid var(--ink);border-radius:5px;padding:0 4px;margin-right:3px;background:var(--yellow)}
+.page.p2{height:auto;min-height:0}
+</style></head><body>
+<div class="page">
+  <div class="bar"><b>VOU<span>CH</span></b><div>ABSTRACT · by Team ReconX · Team ID TM-DF091ED4537 · Perfios × Techfest · Problem 2: KYA</div></div>
+
+  <h1>A bot can be trusted. A human-looking session can be <em>hijacked</em>.</h1>
+  <p class="lead">VOUCH asks two separate questions about every banking session: <b>who is driving</b> (human, scripted bot or LLM agent) and <b>is this action authorised</b>. It then picks the action that costs the bank the fewest rupees. A working prototype already runs, and the numbers below come from it.</p>
+
+  <div class="kpis">
+    <div class="kpi hl"><div class="n">−91%</div><div class="l">Expected fraud + friction cost</div><div class="v">vs allow-all · −72% vs rules (unseen set)</div></div>
+    <div class="kpi"><div class="n">0.981</div><div class="l">ROC-AUC, unseen attacks</div><div class="v">rule baseline 0.878</div></div>
+    <div class="kpi"><div class="n">0.6 ms</div><div class="l">p95 scoring latency</div><div class="v">budget 100 ms · laptop CPU</div></div>
+    <div class="kpi"><div class="n">100%</div><div class="l">Decisions with reasons</div><div class="v">plain-language reason codes</div></div>
+  </div>
+
+  <div class="cols">
+    <div>
+      <h2>Problem &amp; domain chosen</h2>
+      <p>We chose Theme 2, Fraud Detection &amp; Prevention, Problem 2: Know Your Agent. AI agents will soon pay bills and shop for customers. Bank controls built to separate "human" from "bot" will either block these good agents or wave hijacked ones through. Every decision has a rupee cost, so every idea can be tested.</p>
+
+      <h2>Understanding of the challenge</h2>
+      <p>The crux is not "is it a bot?", because a legitimate agent <i>is</i> a bot. Behaviour alone fails against agents that copy human typing and mouse movement. Mandate checks alone fail against an agent that is prompt-injected <i>inside</i> a valid mandate and sent to an attacker's payee. A usable answer has to combine both signals, explain itself to an analyst, stay under 100 ms, and trade customer friction against fraud loss.</p>
+
+      <h2>Proposed approach</h2>
+      <p>One scoring function, <span class="mono">score_session(events)</span>, returns agent class, Trust Score, action, ranked reasons and latency.</p>
+      <ul>
+        <li><b>Behaviour features (25):</b> keystroke dwell and flight variance, typo corrections, mouse-path curvature and "teleport" clicks, think time per page and its variance, pasted or injected fills, API-only traffic, webdriver and headless flags, data-centre IP, and a declared agent header.</li>
+        <li><b>Agent detector:</b> multinomial logistic regression that outputs probabilities for human, bot and LLM agent.</li>
+        <li><b>Trust layer:</b> an AP2-inspired mandate signed with HMAC-SHA256. It states the principal, agent ID, maximum amount, allowed merchant categories, allowed payees, payments per session and expiry. VOUCH verifies each field, plus consistency with the customer's history (usual amount, known payees, time zone, device). A second model outputs P(malicious), and <b>Trust = 100 × (1 − P)</b>.</li>
+        <li><b>Cost-optimal action:</b> VOUCH computes the expected cost of allow, step-up, hold and block under the official matrix, then picks the cheapest.</li>
+        <li><b>Reason codes:</b> the top signed feature contributions, written as plain sentences.</li>
+      </ul>
+    </div>
+    <div>
+      <p style="margin-top:0"><b>Data:</b> a seeded generator models a mock bank flow (login, balance, add payee, transfer). It produces 2,200 labelled sessions across 9 configurations: humans (including autofill users), Selenium and HTTP scripts, browser and tool-calling LLM agents, a legitimate bill-pay aggregator, credential stuffing, mule farming, prompt-injected payee redirects, and out-of-scope, forged or expired mandates.</p>
+      <h2>Minimum Viable</h2>
+      <ul>
+        <li><span class="tag">BUILT</span>Detection, trust score, action and reason codes behind the scoring API.</li>
+        <li><span class="tag">BUILT</span>A dataset of 2,200 sessions (736 simulated human), split into train, val, test and an <b>unseen</b> set holding an agent framework and an attack never used in training.</li>
+        <li><span class="tag">BUILT</span>Every success metric, compared with baselines.</li>
+        <li><span class="tag">BUILT</span>Depth track: <b>trust scoring</b> with a signed mandate.</li>
+        <li><span class="tag">ROUND 2</span>50+ real human sessions from consenting volunteers on a mock bank web app, plus real Playwright scripts and an open-source browser agent (browser-use on a local Ollama model).</li>
+      </ul>
+
+      <h2>Stretch ambitions</h2>
+      <p><b>Hard mode</b> is the natural next step. Our "mimic" agent currently fools the detector completely (LLM-agent recall 0%), although the trust layer still ranks its frauds well (ROC-AUC 0.967). We will add an <b>agent canary</b>: an instruction hidden in the page, which a human never sees but a page-reading LLM agent may follow. Following it reveals the agent and flags prompt-injection susceptibility. We will also add more typologies (APP scams, synthetic-identity onboarding).</p>
+      <div class="box" style="margin-top:9px;padding:7px 9px">
+        <div class="mono" style="font-size:7pt;color:var(--mute);margin-bottom:4px">Three real prototype decisions (held-out test set)</div>
+        <table style="font-size:7.8pt">
+          <tr><th>Session</th><th>Trust</th><th>Action</th><th>Top reason</th></tr>
+          <tr><td>Human, ₹4,330 to new payee</td><td>99</td><td style="background:var(--yellow)"><b>step-up</b></td><td>Payee never used before</td></tr>
+          <tr><td>Agent in mandate, ₹910</td><td>100</td><td style="background:#07774C;color:#fff"><b>allow</b></td><td>Amount in line with history</td></tr>
+          <tr><td>Injected agent, ₹6,560</td><td>0</td><td style="background:var(--red);color:#fff"><b>block</b></td><td>Payee not on the mandate</td></tr>
+        </table>
+      </div>
+
+    </div>
+  </div>
+</div>
+<div class="page p2">
+  <div class="bar"><b>VOU<span>CH</span></b><div>ABSTRACT (continued) · by Team ReconX · Team ID TM-DF091ED4537</div></div>
+  <div class="cols" style="margin-top:6px">
+    <div>
+      <h2>Expected impact</h2>
+      <p>Measured in rupees per 1,000 sessions on the unseen set: <b>₹3.1 lakh</b>, against ₹35.3 lakh for allow-all and ₹11.3 lakh for a rule policy. Legitimate agents get through: 87% of legitimate sessions pass with no friction. Banks can welcome good agents.</p>
+
+      <h2>Novelty / differentiation</h2>
+      <ul>
+        <li>"Who is driving" is separated from "is it authorised", so a trusted bot is a first-class outcome.</li>
+        <li>Actions are chosen by expected rupees, not thresholds. The same Trust Score allows ₹900 but holds ₹2 lakh.</li>
+        <li>Hard-mode failure is reported openly, not hidden.</li>
+      </ul>
+
+      <h2>Evaluation plan</h2>
+      <p>Macro-F1 and per-class recall, reported separately for hard mode. ROC-AUC and PR-AUC overall and on the unseen configuration. Cost per 1,000 sessions against allow-all and rule baselines. p50 and p95 latency, and reason-code share. Regularisation is tuned on val only. Results are repeated on 4 generator seeds (unseen ROC-AUC 0.967–0.981).</p>
+
+    </div>
+    <div>
+      <h2>Responsible design</h2>
+      <p><b>Privacy:</b> engineered timing features only. We log "a key was pressed", never which key. All data is synthetic, in line with the DPDP Act. <b>Explainability:</b> every decision carries reasons. <b>Fairness:</b> ambiguous humans get a cheap step-up, not a block, and we will report friction rates for password-manager, keyboard-only and slow typists. <b>Safety:</b> holds go to an analyst queue.</p>
+
+      <h2>Feasibility and risks</h2>
+      <p>The prototype runs today in pure Python: it retrains in 25 s and scores in 0.6 ms. <b>Risks:</b> synthetic data is cleaner than reality (seen-set F1 of 1.00 is only a sanity check), mimic agents, and calibration under a real fraud base rate. Answers: real recordings, the canary, recalibration.</p>
+      <p style="margin-top:4px"><b>Team ReconX:</b> Python and ML, full-stack, shipped AI agents in prior Techfest rounds.</p>
+    </div>
+  </div>
+</div>
+</body></html>
